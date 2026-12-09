@@ -40,9 +40,9 @@ different chain. Stop there rather than debugging peering.
 
 ## Where these files came from
 
-Not from `build-spec`. `aetron-node build-spec --chain mainnet --raw` builds a
-genesis out of the current code and produces a spec for a chain that does not
-exist — it is the trap described above, not the cure.
+Not from `export-chain-spec`. `aetron-node export-chain-spec --chain mainnet --raw`
+builds a genesis out of the current code and produces a spec for a chain that does
+not exist — it is the trap described above, not the cure.
 
 These two were reconstructed from the live networks. A raw spec's
 `genesis.raw.top` is exactly the storage map at block zero, and that is readable

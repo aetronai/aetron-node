@@ -1,6 +1,6 @@
 # aetron-node
 
-The blockchain client for [AETRON](https://aetron.io). It is a Substrate node with a Frontier layer, so one process serves both the Substrate JSON-RPC and the Ethereum JSON-RPC on the same port.
+The blockchain client for [AETRON](https://aetron.io). It is a Substrate node and serves the Substrate JSON-RPC. Ethereum JSON-RPC is separate: see [Ethereum JSON-RPC](#ethereum-json-rpc).
 
 The node does not run AI work. Inference and training happen on [miners](https://github.com/aetronai/aetron-miner); the node carries the accounting and the proofs around them.
 
@@ -30,10 +30,10 @@ built from in the startup banner:
 
 ```
 AETRON Node
-✌️  version 0.0.1-48c5ec134ec
+✌️  version 0.0.7-d9ee51530e6
 ```
 
-On macOS use `shasum -a 256 -c` instead, and see [macOS Gatekeeper](#macos-gatekeeper) below before the first run.
+On macOS use `shasum -a 256 -c` instead.
 
 ## Chain Specs: Read This First
 
@@ -155,14 +155,14 @@ Linux hosts.
 
 A node that keeps up with the head wants 4 cores, 8 GB of RAM and fast NVMe. An archive node needs considerably more disk and keeps growing, so size it for where the chain will be rather than where it is.
 
-The binary carries the runtime with it; there is nothing to install alongside it. On Linux it is dynamically linked against glibc 2.34 or newer, which covers Debian 12, Ubuntu 22.04 and anything more recent. On older distributions use the Docker image.
+The binary carries the runtime with it. On Linux it is dynamically linked against glibc 2.34 or newer, which covers Debian 12, Ubuntu 22.04 and anything more recent. Minimal Linux images also need the distribution's `ca-certificates` package. On older distributions use the Docker image.
 
 ## Ports
 
 | Port | What | Flag |
 | --- | --- | --- |
 | 30333 | libp2p, peer to peer | `--port` |
-| 9944 | JSON-RPC, both Substrate and Ethereum | `--rpc-port` |
+| 9944 | Substrate JSON-RPC | `--rpc-port` |
 | 9615 | Prometheus metrics | `--prometheus-port` |
 
 30333 needs to be reachable for good peering. Running a second node on the same host means moving all three.
@@ -177,20 +177,20 @@ There is no `--pruning` flag; it is split in two:
 
 Without those the node keeps a recent window of state and discards the rest, which is right for following the head and useless for indexing history. An indexer or a block explorer needs both set to `archive`.
 
-## The Ethereum Layer
+## Ethereum JSON-RPC
 
-The Ethereum JSON-RPC is served from the same port as the Substrate one, so `eth_*` calls work with nothing extra enabled. Chain id is 3355 on mainnet and 3356 on testnet.
+From version 0.0.7 the node does not answer `eth_*` calls. Runtime 145 runs smart contracts on pallet-revive, and there Ethereum JSON-RPC comes from a separate server, `eth-rpc`, which works next to a node. It is not part of the release archives.
 
-One thing to keep in mind: the native chain counts AET in 9 decimals and the EVM layer in 18. Frontier scales between them, so the same balance looks different depending on which side you ask.
+Until a network activates runtime 145, its Ethereum JSON-RPC is served by node 0.0.6, on the same port as the Substrate one. Node 0.0.6 stops at the block that activates runtime 145.
 
-`--enable-dev-signer` hands transaction signing to the node itself. Leave it off on anything public.
+Chain id is 3355 on mainnet and 3356 on testnet. One thing to keep in mind: the native chain counts AET in 9 decimals and the Ethereum side in 18, so the same balance looks different depending on which side you ask.
 
 ## Subcommands
 
 | Subcommand | What it does |
 | --- | --- |
 | `key` | Generate and inspect keys, insert them into the keystore |
-| `build-spec` | Produce a chain spec, with `--raw` for the deployable form |
+| `export-chain-spec` | Produce a chain spec, with `--raw` for the deployable form |
 | `export-blocks`, `import-blocks` | Move block data in and out of a node |
 | `export-state` | Dump state at a block into a spec |
 | `check-block` | Re-validate a single block |
