@@ -47,13 +47,15 @@ A fresh node may have zero peers while it starts. Once sync is complete, check t
 
 ## Upgrade an existing systemd node
 
-The updater supports services that launch the node binary directly with an existing database, an explicit `--base-path`, `--chain /path/to/raw.json`, and local HTTP RPC. If you use a keystore password or an explicit P2P key, supply their paths via `--password-filename` and `--node-key-file`. The updater discovers a single running node automatically. On a host with multiple nodes, specify `--unit <name>` in both commands.
+The updater supports services that launch the node binary directly with an existing database, an explicit `--base-path`, `--chain /path/to/raw.json`, and local HTTP RPC. If you use a keystore password or an explicit P2P key, supply their paths via `--password-filename` and `--node-key-file`. If exactly one AETRON node is running under systemd, the updater detects its service on either network.
 
 ```bash
 curl -fLO https://raw.githubusercontent.com/aetronai/aetron-node/main/scripts/aetron-node-update.sh
-sudo bash aetron-node-update.sh --unit aetron-testnet-rpc
-sudo bash aetron-node-update.sh --unit aetron-testnet-rpc --apply
+sudo bash aetron-node-update.sh
+sudo bash aetron-node-update.sh --apply
 ```
+
+On a host with multiple AETRON nodes, add `--unit YOUR_SERVICE_NAME` to both updater commands, using the same service name each time.
 
 The first invocation saves a plan pinned to a release, archive digest, and service configuration. The second applies that plan after you type `yes`. To automate an already prepared plan, use `--apply --yes`. Prepare a fresh plan if the service or the on-chain runtime changes. By default the updater copies the old binary and service configuration. Add `--backup` when preparing the plan to copy the stopped node's data to `/var/backups/aetron-node`, or choose another location with `--backup-dir /mnt/backups/aetron-node`. Allow downtime for the copy.
 

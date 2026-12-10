@@ -37,7 +37,7 @@ On macOS use `shasum -a 256 -c` instead.
 
 ## Linux systemd
 
-On a Linux x86_64 server with systemd and Python 3.9+, download the installer and choose the network and node role when prompted:
+On a Linux x86_64 server with systemd, Python 3.9+, and `ca-certificates`, download the installer and choose the network and node role when prompted:
 
 ```bash
 curl -fLO https://raw.githubusercontent.com/aetronai/aetron-node/main/scripts/aetron-node-install.sh
@@ -46,15 +46,15 @@ sudo bash aetron-node-install.sh
 
 For unattended installation of a regular testnet RPC node, run `sudo bash aetron-node-install.sh --mode rpc --network testnet --yes`. Both roles bind Substrate RPC to localhost. Validator installation prompts for the registered BABE and GRANDPA session keys through the terminal with echo disabled.
 
-For a running systemd node, download the updater, prepare a pinned upgrade plan and review it before applying:
+If exactly one AETRON node is running under systemd, the updater detects its service on either network. Prepare a pinned upgrade plan and review it before applying:
 
 ```bash
 curl -fLO https://raw.githubusercontent.com/aetronai/aetron-node/main/scripts/aetron-node-update.sh
-sudo bash aetron-node-update.sh --unit aetron-testnet-rpc
-sudo bash aetron-node-update.sh --unit aetron-testnet-rpc --apply
+sudo bash aetron-node-update.sh
+sudo bash aetron-node-update.sh --apply
 ```
 
-Substitute your existing unit name in both commands. Add `--backup` when preparing the plan to take a full stopped-node backup. See the [systemd operator guide](docs/systemd.md) for ports, validator setup, the v0.0.7 Ethereum RPC migration and troubleshooting.
+On a host with multiple AETRON nodes, add `--unit YOUR_SERVICE_NAME` to both updater commands, using the same service name each time. Add `--backup` when preparing the plan to take a full stopped-node backup. See the [systemd operator guide](docs/systemd.md) for ports, validator setup, the v0.0.7 Ethereum RPC migration and troubleshooting.
 
 ## Chain Specs: Read This First
 
