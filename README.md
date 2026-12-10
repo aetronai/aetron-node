@@ -35,6 +35,27 @@ AETRON Node
 
 On macOS use `shasum -a 256 -c` instead.
 
+## Linux systemd
+
+On a Linux x86_64 server with systemd and Python 3.9+, download the installer and choose the network and node role when prompted:
+
+```bash
+curl -fLO https://raw.githubusercontent.com/aetronai/aetron-node/main/scripts/aetron-node-install.sh
+sudo bash aetron-node-install.sh
+```
+
+For unattended installation of a regular testnet RPC node, run `sudo bash aetron-node-install.sh --mode rpc --network testnet --yes`. Both roles bind Substrate RPC to localhost. Validator installation prompts for the registered BABE and GRANDPA session keys through the terminal with echo disabled.
+
+For a running systemd node, download the updater, prepare a pinned upgrade plan and review it before applying:
+
+```bash
+curl -fLO https://raw.githubusercontent.com/aetronai/aetron-node/main/scripts/aetron-node-update.sh
+sudo bash aetron-node-update.sh --unit aetron-testnet-rpc
+sudo bash aetron-node-update.sh --unit aetron-testnet-rpc --apply
+```
+
+Substitute your existing unit name in both commands. Add `--backup` when preparing the plan to take a full stopped-node backup. See the [systemd operator guide](docs/systemd.md) for ports, validator setup, the v0.0.7 Ethereum RPC migration and troubleshooting.
+
 ## Chain Specs: Read This First
 
 The node accepts `--chain dev`, `--chain mainnet`, `--chain testnet`, or a path to a JSON spec file.
@@ -201,7 +222,7 @@ Chain id is 3355 on mainnet and 3356 on testnet. One thing to keep in mind: the 
 
 ## Validators
 
-Block production uses Aura, with GRANDPA for finality. The validator set is not open at the moment: the base chain runs in a permissioned mode while the verification protocol is rolled out. Running a full node is open to anyone, producing blocks is not.
+BABE produces blocks and GRANDPA provides finality. The base chain currently uses a permissioned validator set while the verification protocol is rolled out. Anyone can run a full node.
 
 ## Do You Even Need a Node
 
