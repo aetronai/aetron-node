@@ -61,6 +61,16 @@ The first invocation saves a plan pinned to a release, archive digest, and servi
 
 The updater checks peers and finality before it stops the service. It preserves the base path and raw spec and verifies that the best and finalized blocks advance after restart. For a validator, it also waits for a new finalized block authored after it verified the new process. Upgrade one validator at a time and wait for `DONE` before continuing. If needed, extend the timeouts with `--apply --startup-timeout 1800 --verify-timeout 1800`.
 
+### Downloading on a slow connection
+
+The installer and updater retry interrupted archive downloads and resume where the download server supports it. If the archive transfer keeps timing out, download the release archive on a different machine, copy it to the server, and prepare the upgrade using that file:
+
+```bash
+sudo bash aetron-node-update.sh --version v0.0.7 --tarball /path/to/aetron-node-linux-x86_64.tar.gz
+```
+
+Use the tag of the archive you copied. Both scripts still fetch the release metadata and checksum from GitHub and verify the local archive. Once the plan is ready, apply it with `--apply`.
+
 ### Upgrading to v0.0.7 for runtime 145
 
 Version 0.0.7 removes the built-in Ethereum JSON-RPC. On runtime 145, a separate `eth-rpc` server provides `eth_*`. If the current service has retired Frontier options, the updater lists them while preparing the plan. Review dependent Ethereum clients, then prepare the plan again with `--drop-legacy-evm-flags`. The apply step reads the approved list from the plan. Upgrade the node binaries before activating runtime 145. [v0.0.7 release notes](https://github.com/aetronai/aetron-node/releases/tag/v0.0.7)

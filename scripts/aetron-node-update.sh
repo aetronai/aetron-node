@@ -6,6 +6,7 @@ exec python3 - "$@" <<'AETRON_PY'
 import argparse
 import fcntl
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
@@ -13,12 +14,15 @@ import platform
 import re
 import shutil
 import signal
+import socket
+import ssl
 import struct
 import subprocess
 import sys
 import tarfile
 import tempfile
 import time
+import urllib.error
 import urllib.request
 
 REPO = "aetronai/aetron-node"
@@ -78,10 +82,11 @@ def private_dir(path):
             f"Root-owned, non-group/world-writable directory required: {path}")
 
 
-def fetch(url):
+def fetch(url, headers=None):
     require(url.startswith("https://"), "Only HTTPS downloads are supported")
     return urllib.request.urlopen(urllib.request.Request(url, headers={
-        "User-Agent": "aetron-node-updater", "Accept": "application/vnd.github+json"}), timeout=90)
+        "User-Agent": "aetron-node-updater", "Accept": "application/vnd.github+json",
+        **(headers or {})}), timeout=90)
 
 
 def release_info(version):
@@ -106,7 +111,58 @@ def release_info(version):
     require(not digest or digest == "sha256:" + checksum, "GitHub digest and SHA256SUMS disagree")
     return {"tag": tag, "id": data["id"], "asset_id": assets[ASSET]["id"],
             "url": assets[ASSET]["browser_download_url"], "sha256": checksum,
+            "size": assets[ASSET].get("size"),
             "notes_url": data["html_url"], "published_at": data["published_at"]}
+
+
+def download_archive(release, partial, log):
+    size = release["size"]
+    require(isinstance(size, int) and size > 0, "GitHub returned an invalid archive size")
+    for attempt in range(1, 4):
+        offset = partial.stat().st_size if partial.exists() else 0
+        if offset >= size:
+            if offset == size and sha(partial) == release["sha256"]:
+                return
+            partial.unlink()
+            offset = 0
+
+        headers = {"Range": f"bytes={offset}-"} if offset else {}
+        try:
+            with fetch(release["url"], headers) as response:
+                if response.status == 206:
+                    match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", response.headers.get("Content-Range", ""))
+                    require(match and int(match[1]) == offset <= int(match[2]) < size and int(match[3]) == size,
+                            "Unexpected Content-Range for the release archive")
+                else:
+                    require(response.status == 200, "Unexpected HTTP status for the release archive")
+                # A server can ignore Range and send the entire archive instead.
+                with partial.open("ab" if response.status == 206 else "wb") as target:
+                    shutil.copyfileobj(response, target)
+            length = partial.stat().st_size
+            require(length <= size, "Downloaded archive exceeds the size reported by GitHub")
+            if length == size:
+                return
+            raise EOFError(f"Received {length} of {size} archive bytes")
+        except (OSError, http.client.HTTPException, EOFError) as error:
+            if isinstance(error, urllib.error.HTTPError):
+                error.close()
+                if error.code == 416 and offset:
+                    partial.unlink()
+                elif error.code not in (408, 429, 500, 502, 503, 504):
+                    raise
+            elif isinstance(error, urllib.error.URLError):
+                if isinstance(error.reason, ssl.SSLCertVerificationError):
+                    raise
+            elif not isinstance(error, (TimeoutError, socket.timeout, ConnectionError,
+                                        http.client.HTTPException, EOFError)):
+                raise
+
+            if attempt == 3:
+                raise Stop(f"Archive download failed after {attempt} attempts: {error}. "
+                           f"Copy the archive from a host with GitHub access and use "
+                           f"--version {release['tag']} --tarball /path/to/{ASSET}.") from error
+            log(f"Archive download interrupted ({attempt}/3): {error}. Retrying.")
+            time.sleep(2 ** attempt)
 
 
 def unpack(archive, dest):
@@ -499,8 +555,7 @@ def main():
                 shutil.copyfile(opts.tarball, tmp)
             else:
                 log("Downloading " + release["url"])
-                with fetch(release["url"]) as response, open(tmp, "wb") as f:
-                    shutil.copyfileobj(response, f)
+                download_archive(release, tmp, log)
             require(sha(tmp) == release["sha256"], "Archive SHA256 mismatch; no service changes made")
             os.replace(tmp, archive)
         package = Path(tempfile.mkdtemp(prefix="package-", dir=cache))
